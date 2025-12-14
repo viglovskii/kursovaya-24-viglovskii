@@ -1,0 +1,109 @@
+// build.gradle
+plugins {
+    id 'java'
+    id 'application'
+    id 'jacoco' // для покрытия тестами
+}
+
+group = 'com.executablesignaturefinder'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_16
+    targetCompatibility = JavaVersion.VERSION_16
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Log4j2 для логирования
+    implementation 'org.apache.logging.log4j:log4j-core:2.20.0'
+    implementation 'org.apache.logging.log4j:log4j-slf4j2-impl:2.20.0'
+
+    // JUnit 5 для тестирования
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.9.2'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.9.2'
+
+    // Mockito для тестирования
+    testImplementation 'org.mockito:mockito-core:5.1.1'
+    testImplementation 'org.mockito:mockito-junit-jupiter:5.1.1'
+}
+
+test {
+    useJUnitPlatform()
+    finalizedBy jacocoTestReport
+}
+
+application {
+    mainClass = 'com.executablesignaturefinder.Application'
+}
+
+jar {
+    manifest {
+        attributes(
+                'Main-Class': 'com.executablesignaturefinder.Application',
+                'Implementation-Title': project.name,
+                'Implementation-Version': project.version,
+                'Created-By': "Gradle ${gradle.gradleVersion}",
+                'Build-Jdk': "${System.properties['java.version']} (${System.properties['java.vendor']} ${System.properties['java.vm.version']})",
+                'Build-Operating-System': "${System.properties['os.name']} ${System.properties['os.arch']} ${System.properties['os.version']}"
+        )
+    }
+
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+// --- ИСПРАВЛЕНО: Указываем кодировку UTF-8 для компиляции ---
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+}
+
+// --- ИСПРАВЛЕНО: Указываем кодировку UTF-8 для тестов ---
+tasks.withType(Test) {
+    systemProperty 'file.encoding', 'UTF-8'
+}
+
+// --- ИСПРАВЛЕНО: Указываем кодировку UTF-8 для JavaDoc ---
+javadoc {
+    options.memberLevel = org.gradle.external.javadoc.JavadocMemberLevel.PROTECTED
+    options.author = true
+    options.version = true
+    options.use = true
+    options.splitIndex = true
+    // options.html5 = true // Убрано, так как может вызывать ошибки в Gradle 8.14
+    failOnError = false
+    options.encoding = 'UTF-8' // --- Добавлено ---
+    if (options instanceof org.gradle.external.javadoc.StandardJavadocDocletOptions) {
+        options.charSet = 'UTF-8' // --- Добавлено ---
+        options.docEncoding = 'UTF-8' // --- Добавлено ---
+    }
+}
+
+// Задача для создания артефакта JavaDoc
+task javadocJar(type: Jar, dependsOn: javadoc) {
+    archiveClassifier = 'javadoc'
+    from javadoc.destinationDir
+}
+
+// Задача для создания артефакта исходников
+task sourcesJar(type: Jar) {
+    archiveClassifier = 'sources'
+    from sourceSets.main.allSource
+}
+
+artifacts {
+    archives javadocJar, sourcesJar
+}
+
+jacocoTestReport {
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
